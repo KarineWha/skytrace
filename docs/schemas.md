@@ -7,23 +7,33 @@ All timestamps are UTC. All tables are Parquet.
 
 ## `flights` (producer: Person 1, consumers: Persons 3 and 4)
 
-Partitioned by `date`.
+Partitioned by `date`. Built by `jobs/build_flights.py` from ADSB.lol (decisions 10 and 11).
+Rows are cruise positions (barometric altitude ≥ `flights.min_altitude_m`, airborne) inside
+the `region` box, at most one per aircraft per `flights.thin_seconds` (30 s).
+
+*Proposed changes since the first draft, for sign-off: `flight_id` format, nullable
+`callsign`/`velocity_ms`/`heading_deg`/`vertical_rate_ms`, new `source` column.*
 
 | Column | Type | Unit | Notes |
 |---|---|---|---|
-| `flight_id` | string | | Reconstructed trajectory ID (icao24 + segment number) |
-| `icao24` | string | | Aircraft transponder address |
-| `callsign` | string | | Trimmed; may be null |
+| `flight_id` | string | | `<icao24>_<epoch seconds of the segment's first position>`, e.g. `a41131_1705624271`. A new segment starts after a gap > 30 min or a jump implying > 350 m/s ground speed or > 1,000 m per 30 s vertically. Stable across days: a flight crossing 00:00 UTC keeps one ID |
+| `icao24` | string | | Aircraft transponder address, 6 lowercase hex characters |
+| `callsign` | string | | Always null with ADSB.lol (no callsign column) |
 | `ts` | timestamp | UTC | Observation time |
 | `lat`, `lon` | double | degrees | lon in [-180, 180) |
-| `baro_altitude_m` | double | m | Barometric altitude |
-| `velocity_ms` | double | m/s | Ground speed |
-| `heading_deg` | double | degrees | |
-| `vertical_rate_ms` | double | m/s | |
+| `baro_altitude_m` | double | m | Barometric (pressure) altitude |
+| `velocity_ms` | double | m/s | Ground speed; nullable |
+| `heading_deg` | double | degrees | Track over ground; nullable |
+| `vertical_rate_ms` | double | m/s | Barometric vertical rate; nullable |
 | `pressure_hpa` | double | hPa | ISA pressure from `baro_altitude_m` |
-| `level_hpa` | int | hPa | Nearest configured ERA5 level |
-| `grid_key` | string | | `skytrace.common.grid.grid_key` |
-| `date` | date | | Partition column |
+| `level_hpa` | int | hPa | Nearest configured ERA5 level (log-pressure) |
+| `grid_key` | string | | `skytrace.common.grid.grid_key`; Spark version tested against it |
+| `source` | string | | ADSB.lol message source, e.g. `adsb_icao` |
+| `date` | date | | UTC day; partition column |
+
+Companion table `aircraft_types` (CSV, `python -m skytrace.flights.aircraft`):
+`icao24`, `registration`, `typecode` (ICAO type designator) from the OpenSky aircraft
+database; addresses with more than one type are left out.
 
 ## `weather` (producer: Person 2, consumers: Persons 3 and 4)
 

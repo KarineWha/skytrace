@@ -13,6 +13,7 @@ dependencies = [
     "pyarrow",
     "pandas",
     "pyyaml",
+    "requests",
 ]
 
 [project.optional-dependencies]

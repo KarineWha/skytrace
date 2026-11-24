@@ -1,24 +1,30 @@
 # SkyTrace shared configuration.
-# Values marked PROPOSED come from the November 2026 minutes and are not final.
+# Values marked PROPOSED are not final.
 # Change them only through a PR reviewed by all four workstream owners.
 
 region:
-  name: midwest
-  # PROPOSED engineering starting point, not a scientific conclusion.
+  name: eastern_midwest_great_lakes
+  # PROPOSED (decision 1): the January 15, 2024 pilot ranked the eastern half first on
+  # aircraft, position density and favorable-weather share (codex results/pilot.csv).
+  # Engineering choice, not a scientific conclusion.
   lat_min: 36.0
   lat_max: 46.0
-  lon_min: -100.0
+  lon_min: -90.0
   lon_max: -80.0
-  # Candidate subregions to compare (action-plan step 2).
-  # The 90W split is a placeholder; the minutes only say "western and eastern subsets".
+  # Candidate subregions for the pilot comparison (action-plan step 2). The flight job
+  # ingests their union and reports counts for each, plus "combined". The shared edge at
+  # 90W belongs to east only, so west + east add up to combined.
   subregions:
     west: {lon_min: -100.0, lon_max: -90.0}
     east: {lon_min: -90.0, lon_max: -80.0}
 
 time:
   timezone: UTC
-  year: null            # OPEN: must overlap OpenSky, ERA5 and OpenContrails
-  sampled_days: []      # ISO dates of the sampled Mondays once confirmed
+  # PROPOSED (decision 2): seven consecutive days, the codex study window. ADSB.lol daily
+  # files cover 2023-02-16 to 2026-08-29; the OpenSky weekly files are no longer online.
+  year: 2024
+  sampled_days: ["2024-01-15", "2024-01-16", "2024-01-17", "2024-01-18",
+                 "2024-01-19", "2024-01-20", "2024-01-21"]
 
 grid:
   horizontal_res_deg: 0.25      # ERA5 grid
@@ -26,8 +32,15 @@ grid:
   pressure_levels_hpa: [150, 175, 200, 225, 250, 300, 350, 400]   # PROPOSED
 
 flights:
-  min_altitude_m: 8000          # PROPOSED cruise-altitude filter
-  resample_seconds: null        # OPEN: the "five-minute interval" needs clarification
+  # PROPOSED (decision 10): ADSB.lol global history, juliangehring/adsb-core mirror on
+  # Hugging Face, pinned to one revision so everyone reads the same bytes.
+  source: adsblol
+  source_revision: f8a8fa6d6a3a7f86e519efa78864abfcead64222
+  min_altitude_m: 7000          # PROPOSED (decision 11), was 8000; matches the codex study
+  thin_seconds: 30              # keep the earliest position per aircraft per 30 s bin
+  max_gap_seconds: 1800         # a longer gap starts a new flight segment
+  max_ground_speed_ms: 350      # a larger implied speed starts a new segment
+  max_vertical_rate_ms: 33.3333333   # 1,000 m per 30 s; a larger climb or drop starts a new segment
 
 paths:
   raw: data/raw
