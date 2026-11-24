@@ -1,0 +1,33 @@
+# Data never goes in git (see README, "Data policy")
+data/*
+!data/.gitkeep
+*.parquet
+*.nc
+*.grib
+*.grib2
+*.csv.gz
+*.tar
+
+# Credentials
+.cdsapirc
+.env
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

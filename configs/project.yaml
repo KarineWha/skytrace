@@ -1,0 +1,35 @@
+# SkyTrace shared configuration.
+# Values marked PROPOSED come from the November 2026 minutes and are not final.
+# Change them only through a PR reviewed by all four workstream owners.
+
+region:
+  name: midwest
+  # PROPOSED engineering starting point, not a scientific conclusion.
+  lat_min: 36.0
+  lat_max: 46.0
+  lon_min: -100.0
+  lon_max: -80.0
+  # Candidate subregions to compare (action-plan step 2).
+  # The 90W split is a placeholder; the minutes only say "western and eastern subsets".
+  subregions:
+    west: {lon_min: -100.0, lon_max: -90.0}
+    east: {lon_min: -90.0, lon_max: -80.0}
+
+time:
+  timezone: UTC
+  year: null            # OPEN: must overlap OpenSky, ERA5 and OpenContrails
+  sampled_days: []      # ISO dates of the sampled Mondays once confirmed
+
+grid:
+  horizontal_res_deg: 0.25      # ERA5 grid
+  time_bucket: hour             # ERA5 is hourly
+  pressure_levels_hpa: [150, 175, 200, 225, 250, 300, 350, 400]   # PROPOSED
+
+flights:
+  min_altitude_m: 8000          # PROPOSED cruise-altitude filter
+  resample_seconds: null        # OPEN: the "five-minute interval" needs clarification
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed

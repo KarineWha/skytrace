@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skytrace"
+version = "0.1.0"
+description = "Spark pipeline for persistent-contrail prediction and altitude-mitigation analysis"
+requires-python = ">=3.10"
+# Pin exact versions once the cluster's Spark and Python versions are known.
+dependencies = [
+    "pyspark>=3.5",
+    "pyarrow",
+    "pandas",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+weather = ["xarray", "netcdf4", "cdsapi"]
+modeling = ["pycontrails"]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100

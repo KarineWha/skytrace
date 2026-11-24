@@ -1,0 +1,14 @@
+# Replace the placeholders with GitHub usernames once owners are named,
+# then remove the leading "# " from each rule to turn on automatic review requests.
+
+# /src/skytrace/flights/     PERSON_1
+# /src/skytrace/weather/     PERSON_2
+# /src/skytrace/modeling/    PERSON_3
+# /src/skytrace/validation/  PERSON_4
+# /benchmarks/               PERSON_4
+# /dashboard/                PERSON_4
+
+# Shared contracts: everyone reviews
+# /src/skytrace/common/      PERSON_1 PERSON_2 PERSON_3 PERSON_4
+# /configs/                  PERSON_1 PERSON_2 PERSON_3 PERSON_4
+# /docs/schemas.md           PERSON_1 PERSON_2 PERSON_3 PERSON_4
