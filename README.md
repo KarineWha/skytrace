@@ -112,6 +112,7 @@ src/skytrace/
   validation/               Person 4 (empty)
 jobs/build_flights.py       Spark entry point for the flights table
 tests/                      pytest
+prototype/                  end-to-end reference prototype (see "The prototype")
 data/                       local data only, git-ignored: raw/, interim/, processed/
 ```
 
@@ -130,11 +131,13 @@ Person 4 adds `benchmarks/` and `dashboard/` when that work starts. Exploration 
 
 The report records the rows left after every step, the sampling interval before thinning, and aircraft and position density per candidate subregion. Columns are listed in [docs/schemas.md](docs/schemas.md).
 
-On the prototype's January 15–21, 2024 inputs the stage gives 4,217,704 positions from 11,476 aircraft in 62,196 flight segments, identical to the prototype down to each position's flight ID. To repeat that check, point `SKYTRACE_PROTOTYPE_DIR` at the prototype folder and run `pytest tests/test_prototype_parity.py`.
+On the prototype's January 15–21, 2024 inputs the stage gives 4,217,704 positions from 11,476 aircraft in 62,196 flight segments, identical to the prototype down to each position's flight ID. To repeat that check, copy the prototype's `data/` and `results/waypoints/` into `prototype/` (see below), then run `SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py` (about two minutes).
 
 ## The prototype
 
-`skytrace-codex` is a working end-to-end version of the whole project, built as one folder of scripts and shared outside this repo because it bundles about 280 MB of data. It covers January 15–21, 2024 in the eastern box and is the reference for porting each workstream into this repo. Open its `SkyTrace.html` for the results report, or run `streamlit run dashboard.py` inside it.
+[prototype/](prototype/) is a working end-to-end version of the whole project (originally shared as `skytrace-codex`), built as one folder of scripts. It covers January 15–21, 2024 in the eastern box and is the reference for porting each workstream into this repo. Open [prototype/SkyTrace.html](prototype/SkyTrace.html) for its results report, or run `streamlit run dashboard.py` inside `prototype/` with its own `requirements.txt`.
+
+Its code, docs, report and small result tables (about 5 MB) are in git. Its inputs (`prototype/data/`, 270 MB) and per-position table (`prototype/results/waypoints/`, 160 MB) are not: copy them in from the original `skytrace-codex` zip. Everything except rerunning the pipeline, the dashboard's track view and the parity test works without them.
 
 | Prototype file | What it does | Belongs to | Status here |
 |---|---|---|---|
@@ -184,7 +187,7 @@ Still open: contrail dataset and validation dates, model inputs and climate metr
 - One approval merges a PR. Changes to `src/skytrace/common/`, `configs/` or `docs/schemas.md` need all four owners.
 - Develop on the smallest sample that shows the behaviour (two hours), then scale. State the sample size in every PR.
 - Code another workstream depends on goes in `src/` with a test.
-- No data files and no credentials in git. `data/` and common data formats are git-ignored; API keys stay in your home directory.
+- No data files and no credentials in git. `data/` and common data formats are git-ignored; API keys stay in your home directory. The one exception is the prototype's small result tables in `prototype/results/`.
 - Write down where each raw file came from and how to download it again, so anyone can rebuild the tables.
 
 ## Data sources and credits

@@ -1,9 +1,10 @@
 """Optional check: the flights stage reproduces the skytrace-codex prototype exactly.
 
-Runs only when SKYTRACE_PROTOTYPE_DIR points at the prototype folder (the one that
-holds `data/tracks-2024-01-*.parquet` and `results/`). Takes about a minute:
+Runs only when SKYTRACE_PROTOTYPE_DIR points at a prototype folder that holds
+`data/tracks-2024-01-*.parquet` and `results/waypoints/`. Those are not in git: copy
+them from the original skytrace-codex zip into `prototype/` first. Takes about two minutes:
 
-    SKYTRACE_PROTOTYPE_DIR=/path/to/skytrace-codex/skytrace pytest tests/test_prototype_parity.py
+    SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py
 
 The prototype's track files are already filtered and thinned, so this checks the
 standardize, clean, thin, subregion, clip and segmentation steps against the

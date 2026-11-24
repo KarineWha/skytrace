@@ -8,6 +8,14 @@ data/*
 *.csv.gz
 *.tar
 
+# Prototype: keep its small result tables (about 5 MB) so the report and dashboard
+# work from a clone; its inputs, the 160 MB waypoint table and run output stay local.
+!prototype/results/**/*.parquet
+prototype/data/
+prototype/results/waypoints/
+prototype/work/
+prototype/cache/
+
 # Credentials
 .cdsapirc
 .env

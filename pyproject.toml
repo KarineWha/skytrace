@@ -30,3 +30,4 @@ pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["prototype"]   # reference code, kept as written

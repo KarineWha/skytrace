@@ -1,0 +1,7 @@
+{
+  "first_delivery": 2000,
+  "second_delivery": 2000,
+  "output_rows": 4000,
+  "unique_positions": 4000,
+  "restarted": true
+}

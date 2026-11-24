@@ -1,0 +1,280 @@
+[
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:14.615Z",
+    "batchId": 0,
+    "batchDuration": 9056,
+    "numInputRows": 949585,
+    "inputRowsPerSecond": 0.0,
+    "processedRowsPerSecond": 104857.00088339223,
+    "durationMs": {
+      "addBatch": 8370,
+      "commitOffsets": 136,
+      "getBatch": 56,
+      "latestOffset": 38,
+      "queryPlanning": 394,
+      "triggerExecution": 9051,
+      "walCommit": 39
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": null,
+        "endOffset": {
+          "logOffset": 0
+        },
+        "latestOffset": null,
+        "numInputRows": 949585,
+        "inputRowsPerSecond": 0.0,
+        "processedRowsPerSecond": 104857.00088339223
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:23.687Z",
+    "batchId": 1,
+    "batchDuration": 3214,
+    "numInputRows": 571259,
+    "inputRowsPerSecond": 62969.46649029983,
+    "processedRowsPerSecond": 177740.82140634724,
+    "durationMs": {
+      "addBatch": 3085,
+      "commitOffsets": 27,
+      "getBatch": 11,
+      "latestOffset": 30,
+      "queryPlanning": 23,
+      "triggerExecution": 3213,
+      "walCommit": 30
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 0
+        },
+        "endOffset": {
+          "logOffset": 1
+        },
+        "latestOffset": null,
+        "numInputRows": 571259,
+        "inputRowsPerSecond": 62969.46649029983,
+        "processedRowsPerSecond": 177740.82140634724
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:26.902Z",
+    "batchId": 2,
+    "batchDuration": 3070,
+    "numInputRows": 621998,
+    "inputRowsPerSecond": 193467.49611197514,
+    "processedRowsPerSecond": 202605.21172638438,
+    "durationMs": {
+      "addBatch": 2940,
+      "commitOffsets": 30,
+      "getBatch": 13,
+      "latestOffset": 25,
+      "queryPlanning": 24,
+      "triggerExecution": 3069,
+      "walCommit": 31
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 1
+        },
+        "endOffset": {
+          "logOffset": 2
+        },
+        "latestOffset": null,
+        "numInputRows": 621998,
+        "inputRowsPerSecond": 193467.49611197514,
+        "processedRowsPerSecond": 202605.21172638438
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:29.972Z",
+    "batchId": 3,
+    "batchDuration": 3371,
+    "numInputRows": 649217,
+    "inputRowsPerSecond": 211471.335504886,
+    "processedRowsPerSecond": 192588.84603975082,
+    "durationMs": {
+      "addBatch": 3252,
+      "commitOffsets": 29,
+      "getBatch": 10,
+      "latestOffset": 27,
+      "queryPlanning": 18,
+      "triggerExecution": 3371,
+      "walCommit": 29
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 2
+        },
+        "endOffset": {
+          "logOffset": 3
+        },
+        "latestOffset": null,
+        "numInputRows": 649217,
+        "inputRowsPerSecond": 211471.335504886,
+        "processedRowsPerSecond": 192588.84603975082
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:33.344Z",
+    "batchId": 4,
+    "batchDuration": 3098,
+    "numInputRows": 631243,
+    "inputRowsPerSecond": 187201.36417556347,
+    "processedRowsPerSecond": 203758.23111684958,
+    "durationMs": {
+      "addBatch": 2947,
+      "commitOffsets": 54,
+      "getBatch": 12,
+      "latestOffset": 25,
+      "queryPlanning": 23,
+      "triggerExecution": 3098,
+      "walCommit": 30
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 3
+        },
+        "endOffset": {
+          "logOffset": 4
+        },
+        "latestOffset": null,
+        "numInputRows": 631243,
+        "inputRowsPerSecond": 187201.36417556347,
+        "processedRowsPerSecond": 203758.23111684958
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:36.445Z",
+    "batchId": 5,
+    "batchDuration": 3209,
+    "numInputRows": 596023,
+    "inputRowsPerSecond": 192203.48274750082,
+    "processedRowsPerSecond": 185734.80835151137,
+    "durationMs": {
+      "addBatch": 3068,
+      "commitOffsets": 33,
+      "getBatch": 14,
+      "latestOffset": 41,
+      "queryPlanning": 22,
+      "triggerExecution": 3209,
+      "walCommit": 26
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 4
+        },
+        "endOffset": {
+          "logOffset": 5
+        },
+        "latestOffset": null,
+        "numInputRows": 596023,
+        "inputRowsPerSecond": 192203.48274750082,
+        "processedRowsPerSecond": 185734.80835151137
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  },
+  {
+    "id": "4d3accd3-09ee-461e-a90c-2fc0fd5c26d0",
+    "runId": "3591a0c2-bd49-4cc8-9496-86e9f7ff743a",
+    "name": null,
+    "timestamp": "2026-11-22T16:49:39.655Z",
+    "batchId": 6,
+    "batchDuration": 3109,
+    "numInputRows": 590636,
+    "inputRowsPerSecond": 183998.753894081,
+    "processedRowsPerSecond": 189976.19813444838,
+    "durationMs": {
+      "addBatch": 2987,
+      "commitOffsets": 24,
+      "getBatch": 12,
+      "latestOffset": 29,
+      "queryPlanning": 18,
+      "triggerExecution": 3108,
+      "walCommit": 34
+    },
+    "stateOperators": [],
+    "sources": [
+      {
+        "description": "FileStreamSource[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/replay]",
+        "startOffset": {
+          "logOffset": 5
+        },
+        "endOffset": {
+          "logOffset": 6
+        },
+        "latestOffset": null,
+        "numInputRows": 590636,
+        "inputRowsPerSecond": 183998.753894081,
+        "processedRowsPerSecond": 189976.19813444838
+      }
+    ],
+    "sink": {
+      "description": "FileSink[file:/workspace/scratch/9d82ad85c1c4/skytrace/work/matched]",
+      "numOutputRows": -1
+    }
+  }
+]

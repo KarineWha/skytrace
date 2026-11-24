@@ -1,7 +1,7 @@
 # Work plan
 
 Task lists per workstream, roughly in order. Tick items off in the PR that does them.
-Each list names the files in the `skytrace-codex` prototype that already do that work
+Each list names the files in [prototype/](../prototype/) that already do that work
 (see "The prototype" in the README): port them into this repo's structure and
 contracts rather than starting from scratch.
 
