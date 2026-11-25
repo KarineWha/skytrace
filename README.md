@@ -164,7 +164,7 @@ Prototype results for context: about 5% of matched positions were in contrail-fa
 
 ## Shared contracts
 
-These let four people work in parallel. Changing one needs a PR approved by all four owners.
+These let four people work in parallel. Agree any change to one with all four owners before pushing it.
 
 - **Time:** every timestamp is UTC. Spark jobs set `spark.sql.session.timeZone=UTC`; the grid-key code refuses to run otherwise.
 - **Grid key:** `<YYYYMMDDHH>_<level_hPa>_<lat_idx>_<lon_idx>`, defined in [src/skytrace/common/grid.py](src/skytrace/common/grid.py): nearest 0.25° grid point, hour floored, barometric altitude converted to the nearest configured pressure level. Spark versions must match it; the flights version is tested against it point by point.
@@ -185,9 +185,19 @@ Still open: contrail dataset and validation dates, model inputs and climate metr
 
 ## How we work
 
-- `main` stays runnable. Work on a branch named `<workstream>/<short-description>`, for example `weather/rh-ice`, and open a PR early.
-- One approval merges a PR. Changes to `src/skytrace/common/`, `configs/` or `docs/schemas.md` need all four owners.
-- Develop on the smallest sample that shows the behaviour (two hours), then scale. State the sample size in every PR.
+Everyone works directly on `main`; there are no other branches and no pull requests. Pushing needs write access to the GitHub repo, so ask Siddhi to add you as a collaborator.
+
+```bash
+git pull --rebase    # before you start, and again right before you push
+pytest               # must pass before you push
+git push
+```
+
+- If `git push` is rejected, someone pushed first: run `git pull --rebase`, rerun `pytest`, then push. Never `git push --force` on `main`.
+- `main` must always run. Do not push failing tests or half-finished code another workstream imports.
+- Commit small and often, one change per commit, so rebases rarely conflict and a bad commit is easy to `git revert`.
+- Stay in your own folders: `src/skytrace/<workstream>/`, your job in `jobs/`, your tests. Agree changes to `src/skytrace/common/`, `configs/` or `docs/schemas.md` with all four owners before pushing them, and log them in [docs/decisions.md](docs/decisions.md).
+- Develop on the smallest sample that shows the behaviour (two hours), then scale. State the sample size in the commit message.
 - Code another workstream depends on goes in `src/` with a test.
 - No data files and no credentials in git. `data/` and common data formats are git-ignored; API keys stay in your home directory. The one exception is the prototype's small result tables in `prototype/results/`.
 - Write down where each raw file came from and how to download it again, so anyone can rebuild the tables.

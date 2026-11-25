@@ -1,6 +1,6 @@
 # Work plan
 
-Task lists per workstream, roughly in order. Tick items off in the PR that does them.
+Task lists per workstream, roughly in order. Tick items off in the commit that does them.
 Each list names the files in [prototype/](../prototype/) that already do that work
 (see "The prototype" in the README): port them into this repo's structure and
 contracts rather than starting from scratch.
@@ -103,8 +103,8 @@ with OpenSky's live API and NOAA GFS forecasts).
 - [ ] Fill in your section of `docs/data_dictionary.md` from a real sample
 - [ ] Review and sign off on `docs/schemas.md` and `configs/project.yaml`
 - [ ] Record decisions in `docs/decisions.md`
-- [ ] Add your GitHub username to the README team table and `.github/CODEOWNERS`
-- [ ] Review PRs that touch shared code within two days
+- [ ] Send Siddhi your GitHub username for collaborator access, and add it to the README team table
+- [ ] Answer within two days when someone proposes a change to shared code
 
 ## Milestones
 

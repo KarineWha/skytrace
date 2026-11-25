@@ -1,7 +1,7 @@
 # Shared table schemas (proposal)
 
 Status: **draft**, to be agreed by all four owners in action-plan step 3.
-Once agreed, a schema change needs a PR approved by the producer and every consumer.
+Once agreed, a schema change needs the producer and every consumer to agree before it is pushed.
 
 All timestamps are UTC. All tables are Parquet.
 

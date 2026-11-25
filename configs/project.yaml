@@ -1,6 +1,6 @@
 # SkyTrace shared configuration.
 # Values marked PROPOSED are not final.
-# Change them only through a PR reviewed by all four workstream owners.
+# Change them only after all four workstream owners agree, and log it in docs/decisions.md.
 
 region:
   name: eastern_midwest_great_lakes
