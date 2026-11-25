@@ -22,17 +22,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import sys
 import time
 from datetime import date
 from pathlib import Path
 
 import yaml
 from pyspark import StorageLevel
-from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
+from skytrace.flights.session import spark_session
 from skytrace.flights.transform import (
     apply_steps,
     boxes_from_config,
@@ -46,27 +44,6 @@ from skytrace.flights.transform import (
 )
 
 REPO = Path(__file__).resolve().parents[1]
-
-
-def session(master: str | None, shuffle_partitions: int, local_dir: str | None) -> SparkSession:
-    builder = (
-        SparkSession.builder.appName("skytrace-build-flights")
-        .config("spark.sql.session.timeZone", "UTC")
-        .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
-        .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
-        .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
-    )
-    if master:
-        builder = builder.master(master)
-        if master.startswith("local"):
-            os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
-            builder = builder.config("spark.driver.memory", "2g")
-    if local_dir:
-        builder = builder.config("spark.local.dir", local_dir)
-    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
-    spark = builder.getOrCreate()
-    spark.sparkContext.setLogLevel("WARN")
-    return spark
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -94,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
         Path(output) / "flights_report.json" if "://" not in output else Path("flights_report.json")
     )
 
-    spark = session(a.master, a.shuffle_partitions, a.local_dir)
+    spark = spark_session("skytrace-build-flights", a.master, a.shuffle_partitions, a.local_dir)
     started = time.perf_counter()
     try:
         inputs = {str(d): f"{a.input.rstrip('/')}/{a.pattern.format(day=d)}" for d in sorted(days)}

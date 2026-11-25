@@ -35,6 +35,21 @@ Companion table `aircraft_types` (CSV, `python -m skytrace.flights.aircraft`):
 `icao24`, `registration`, `typecode` (ICAO type designator) from the OpenSky aircraft
 database; addresses with more than one type are left out.
 
+Companion table `flight_routes` (Parquet, `jobs/build_routes.py`): one row per `flight_id`,
+joined to `flights` on `flight_id`. Route fields are null unless exactly one BTS flight
+matches (see `docs/data_dictionary.md`).
+
+| Column | Type | Unit | Notes |
+|---|---|---|---|
+| `flight_id` | string | | As in `flights` |
+| `icao24` | string | | As in `flights` |
+| `first_ts`, `last_ts` | timestamp | UTC | First and last position of the segment in the region |
+| `origin`, `destination` | string | | IATA airport codes, e.g. `ORD` |
+| `airline` | string | | IATA reporting-airline code, e.g. `UA` |
+| `flight_number` | long | | Flight number of that airline |
+| `wheels_off`, `wheels_on` | timestamp | UTC | Of the matched BTS flight |
+| `candidates` | int | | BTS flights covering the segment: 0 = not in BTS, 1 = matched, more = ambiguous |
+
 ## `weather` (producer: Person 2, consumers: Persons 3 and 4)
 
 One row per grid cell, level and hour. Partitioned by `date`.

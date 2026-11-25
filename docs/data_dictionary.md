@@ -57,6 +57,31 @@ Proposed replacement (decision 10): ADSB.lol, as already used by the codex proto
   (<https://github.com/adsblol/globe_history_2024>, <https://huggingface.co/datasets/juliangehring/adsb-core>).
   Aircraft types: OpenSky Network aircraft database, January 2024 snapshot.
 
+## Airline and airports: BTS on-time performance (Person 1)
+
+- What it is: the Bureau of Transportation Statistics "Reporting Carrier On-Time
+  Performance" table, one row per scheduled domestic flight of the large US passenger
+  airlines that must report, with tail number, airline, flight number, origin,
+  destination, scheduled departure (local time at the origin), delay, taxi and
+  gate-to-gate minutes. Cargo, international, charter and private flights are not in it.
+- Access: one zip per month, no account,
+  `https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_<year>_<month>.zip`
+  (January 2024: 26 MB, 547,271 flights). `python -m skytrace.flights.routes --config
+  configs/project.yaml` downloads the months needed plus the registry snapshot to `data/raw/`.
+- Linking to ADS-B: the OpenSky aircraft database
+  (`aircraftDatabase-2024-01.csv`, 90 MB) maps icao24 to tail number. Only one-to-one
+  pairs are used: 10,804 of the week's 11,476 aircraft.
+- Times: the scheduled departure is converted to UTC with the origin airport's time zone
+  (`airportsdata`). Wheels-off = departure + delay + taxi-out; wheels-on = departure +
+  delay + gate-to-gate - taxi-in. Cancelled, diverted and incomplete records, and
+  departures in the skipped or repeated daylight-saving hour, are dropped.
+- Matching rule: a segment gets the route of the one BTS flight of the same aircraft
+  whose wheels-off to wheels-on window contains the segment's first and last position.
+- Result for 2024-01-15 to 21: 98,607 BTS flights of known aircraft in the window;
+  34,444 of 62,196 segments (55.4%) matched, none ambiguous, 27,752 not in BTS. Same
+  as the prototype, segment for segment.
+- License: US government work, public domain. Credit the Bureau of Transportation Statistics.
+
 ## ERA5 pressure levels (Person 2)
 
 - Access method and requirements (CDS account, API key, request limits):

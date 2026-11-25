@@ -21,13 +21,13 @@ Big Data course project by Amala Rashmi Kumar, Karine Chen, Siddhi Mhatre and Si
 
 ## Where things stand
 
-*Last updated November 24, 2026.*
+*Last updated November 25, 2026.*
 
 The whole pipeline already runs end to end in [prototype/](prototype/) for January 15–21, 2024: flight data, weather, contrail screening, CoCiP climate impact, altitude scenarios, Spark benchmarks, dashboard and report. The `src/skytrace/` package is the same work split into the four workstreams, with shared contracts and tests; the flight stage is the first part moved over.
 
 | Workstream | Owner | GitHub | In `prototype/` | In `src/skytrace/` |
 |---|---|---|---|---|
-| 1. Flight data | Siddhi Mhatre | siddhimh | Done | **Done.** Download, cleaning, segmentation, grid keys and the `flights` table; matches the prototype exactly. Next: raw downloads, airport routes |
+| 1. Flight data | Siddhi Mhatre | siddhimh | Done | **Done.** Download, cleaning, segmentation, grid keys, the `flights` table, aircraft types, and airline, flight number and airports from BTS (`flight_routes`); all match the prototype exactly. Next: a run from raw downloads, then the cluster |
 | 2. Weather data | _to be named_ | | Done (`weather.py`) | To move over: `weather` table with `grid_key` |
 | 3. Modeling and mitigation | _to be named_ | | Done (`stream_worker.py`, `model.py`) | To move over, after deciding join versus interpolation |
 | 4. Validation, scaling, dashboard | _to be named_ | | Done (`scaling.py`, `dashboard.py`, `report.py`); no satellite validation for 2024 | To move over; see the satellite date gap below |
@@ -88,9 +88,11 @@ Build the `flights` table for the study days in `configs/project.yaml`:
 python -m skytrace.flights.adsblol --config configs/project.yaml             # downloads to data/raw/adsblol
 python jobs/build_flights.py --master "local[2]" --input data/raw/adsblol --output data/processed
 python -m skytrace.flights.aircraft --flights data/processed/flights --out data/processed/aircraft_types.csv
+python -m skytrace.flights.routes --config configs/project.yaml              # BTS month + registry, ~120 MB
+python jobs/build_routes.py --master "local[2]" --flights data/processed/flights --output data/processed
 ```
 
-The job writes `data/processed/flights/date=YYYY-MM-DD/` and `data/processed/flights_report.json`. On a cluster, run the same job with `spark-submit` and HDFS paths; the usage line is at the top of [jobs/build_flights.py](jobs/build_flights.py).
+The flights job writes `data/processed/flights/date=YYYY-MM-DD/` and `data/processed/flights_report.json`; the routes job writes `data/processed/flight_routes/`, `airport_pairs.csv` and `routes_report.json`. On a cluster, run the same job with `spark-submit` and HDFS paths; the usage line is at the top of [jobs/build_flights.py](jobs/build_flights.py).
 
 **Windows:** Spark reads Parquet without extra setup but needs Hadoop's `winutils.exe` and `hadoop.dll` (with `HADOOP_HOME` set) to write it. WSL, macOS, Linux and the cluster need nothing extra.
 
@@ -109,10 +111,13 @@ src/skytrace/
     adsblol.py              download daily ADSB.lol files
     transform.py            Spark cleaning, thinning, segmentation, grid keys
     aircraft.py             aircraft type lookup
+    routes.py               airline, flight number and airports from BTS
+    session.py              Spark session settings for the flight jobs
   weather/                  Person 2 (empty)
   modeling/                 Person 3 (empty)
   validation/               Person 4 (empty)
 jobs/build_flights.py       Spark entry point for the flights table
+jobs/build_routes.py        Spark entry point for the flight_routes table
 tests/                      pytest
 prototype/                  end-to-end reference prototype (see "The prototype")
 data/                       local data only, git-ignored: raw/, interim/, processed/
@@ -133,7 +138,9 @@ Person 4 adds `benchmarks/` and `dashboard/` when that work starts. Exploration 
 
 The report records the rows left after every step, the sampling interval before thinning, and aircraft and position density per candidate subregion. Columns are listed in [docs/schemas.md](docs/schemas.md).
 
-On the prototype's January 15–21, 2024 inputs the stage gives 4,217,704 positions from 11,476 aircraft in 62,196 flight segments, identical to the prototype down to each position's flight ID. To repeat that check, copy the prototype's `data/` and `results/waypoints/` into `prototype/` (see below), then run `SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py` (about two minutes).
+ADSB.lol has no flight numbers, so [jobs/build_routes.py](jobs/build_routes.py) adds them afterwards in a `flight_routes` table, one row per `flight_id`. It looks up each aircraft's tail number in the OpenSky aircraft database, then finds the BTS on-time record of that tail number whose wheels-off to wheels-on time covers the whole segment, giving airline, flight number, origin and destination. Only US domestic airline flights are in BTS, so cargo, international and private flights stay unmatched.
+
+On the prototype's January 15–21, 2024 inputs the stage gives 4,217,704 positions from 11,476 aircraft in 62,196 flight segments, identical to the prototype down to each position's flight ID. 34,444 of the segments (55%) get a route, again the same segments and airports as the prototype. To repeat that check, copy the prototype's `data/` and `results/waypoints/` into `prototype/` (see below), then run `SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py` (about two minutes).
 
 ## The prototype
 
@@ -146,7 +153,7 @@ Its code, docs, report and small result tables (about 5 MB) are in git. Its inpu
 | `tracks.py` | Downloads ADSB.lol, filters and thins positions | Person 1 | Ported (`adsblol.py`, `transform.py`) |
 | `finalize_stream.py` | Flight segments; daily, hourly and corridor summaries | Persons 1 and 3 | Segments ported; summaries not yet |
 | `metadata.py` | Aircraft types from OpenSky | Person 1 | Ported (`aircraft.py`) |
-| `routes.py` | Airport pairs from BTS records | Person 1 | Next |
+| `routes.py` | Airport pairs from BTS records | Person 1 | Ported (`routes.py`, `jobs/build_routes.py`); also keeps airline and flight number |
 | `pipeline.py` | One-day region pilot | Persons 1 and 2 | Flight counts ported |
 | `weather.py` | ERA5 download from Google's ARCO-ERA5 | Person 2 | Not yet |
 | `stream.py`, `stream_worker.py` | Spark streaming; interpolates weather to each position and applies the contrail tests | Persons 2 and 3 | Not yet |
@@ -179,7 +186,8 @@ Full log in [docs/decisions.md](docs/decisions.md). Proposed and needing everyon
 - **2.** Study dates January 15–21, 2024.
 - **10.** ADSB.lol as the flight source.
 - **11.** Flight cleaning and segmentation rules.
-- The `flights` schema changes in [docs/schemas.md](docs/schemas.md).
+- **12.** Matching flights to BTS airline records.
+- The `flights` schema changes and the new `flight_routes` table in [docs/schemas.md](docs/schemas.md).
 
 Still open: contrail dataset and validation dates, model inputs and climate metric, weather matching method, cluster availability, owners and integration deadline.
 

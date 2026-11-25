@@ -10,7 +10,7 @@ contracts rather than starting from scratch.
 Goal: clean, reconstructed flight trajectories as Parquet, keyed for the weather join.
 
 Prototype: `tracks.py`, the segmentation part of `finalize_stream.py`, `metadata.py`,
-`routes.py`. In this repo: `src/skytrace/flights/`, `jobs/build_flights.py`.
+`routes.py`. In this repo: `src/skytrace/flights/`, `jobs/build_flights.py`, `jobs/build_routes.py`.
 
 - [x] Inspect the source; document columns, units, coverage and access in `docs/data_dictionary.md`
 - [x] List which days exist, for the date decision (ADSB.lol: 2023-02-16 to 2026-08-29, six days missing)
@@ -25,8 +25,8 @@ Prototype: `tracks.py`, the segmentation part of `finalize_stream.py`, `metadata
 - [x] Check against the prototype: identical pilot counts, daily counts and all 62,196 flight IDs (`tests/test_prototype_parity.py`)
 - [ ] Download one raw day; measure the real sampling interval and confirm the 30 s choice
 - [ ] Run end to end from raw ADSB.lol files (so far checked on the prototype's reduced files)
-- [ ] Get sign-off on decisions 1, 2, 10, 11 and the `flights` schema changes
-- [ ] Origin and destination airports from BTS on-time data (port `routes.py`)
+- [x] Airline, flight number and airports from BTS on-time data (`routes.py`, `jobs/build_routes.py`); same 34,444 matched segments as the prototype
+- [ ] Get sign-off on decisions 1, 2, 10, 11, 12 and the `flights` and `flight_routes` schemas
 
 **Deliverables:** `flights` Parquet (two hours, one day, seven days); Spark job; data
 dictionary section; row counts after each cleaning step.

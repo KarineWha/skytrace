@@ -8,11 +8,15 @@ them from the original skytrace-codex zip into `prototype/` first. Takes about t
 
 The prototype's track files are already filtered and thinned, so this checks the
 standardize, clean, thin, subregion, clip and segmentation steps against the
-prototype's own results with the prototype's own settings.
+prototype's own results with the prototype's own settings. It also checks route
+matching against `results/flight_routes`, and, once the BTS month and registry
+snapshot are downloaded (`python -m skytrace.flights.routes --config
+configs/project.yaml`), that preparing them reproduces `data/bts_week.parquet`.
 """
 
 import glob
 import os
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -26,6 +30,16 @@ import pandas as pd
 import pyarrow.dataset as ds
 from pyspark.sql import functions as F
 
+from skytrace.flights.routes import (
+    BTS_FLIGHT_COLUMNS,
+    bts_frame,
+    default_inputs,
+    link_routes,
+    prepare_bts,
+    read_bts,
+    registrations,
+    segment_times,
+)
 from skytrace.flights.transform import (
     Box,
     flights_from_positions,
@@ -35,7 +49,16 @@ from skytrace.flights.transform import (
 )
 
 ROOT = Path(PROTO)
+REPO = Path(__file__).resolve().parents[1]
 DAYS = [f"2024-01-{d}" for d in range(15, 22)]
+PROTO_BTS_COLUMNS = {
+    "Origin": "origin",
+    "Dest": "destination",
+    "Reporting_Airline": "airline",
+    "Flight_Number_Reporting_Airline": "flight_number",
+    "off": "wheels_off",
+    "on": "wheels_on",
+}
 WEST = Box(36.0, 46.0, -100.0, -90.0, include_lon_max=False)
 EAST = Box(36.0, 46.0, -90.0, -80.0)
 COMBINED = Box.union(WEST, EAST)
@@ -116,3 +139,34 @@ def test_flight_ids_match_for_every_position(spark, flights):
         F.count(F.when(F.col("flight_id") != F.col("theirs"), 1)),
     ).first()
     assert tuple(row) == (0, 0, 0)
+
+
+def test_routes_match_prototype(spark, flights):
+    _, out = flights
+    bts = pd.read_parquet(ROOT / "data/bts_week.parquet").rename(columns=PROTO_BTS_COLUMNS)
+    routes = link_routes(segment_times(out), bts_frame(spark, bts))
+    got = routes.where("candidates = 1").select("flight_id", "origin", "destination").toPandas()
+    expected = pd.read_parquet(
+        ROOT / "results/flight_routes", columns=["flight_id", "origin", "destination"]
+    ).dropna()
+    key = lambda d: set(map(tuple, d.to_numpy().tolist()))
+    assert len(got) == len(expected)
+    assert key(got) == key(expected)
+
+
+def test_bts_preparation_matches_prototype(flights):
+    days = [date.fromisoformat(d) for d in DAYS]
+    archives, registry = default_inputs(days, REPO / "data/raw")
+    if not all(p.exists() for p in [*archives, registry]):
+        pytest.skip(
+            "download first: python -m skytrace.flights.routes --config configs/project.yaml"
+        )
+    _, out = flights
+    icao24s = {r[0] for r in out.select("icao24").distinct().collect()}
+    raw = pd.concat([read_bts(a) for a in archives], ignore_index=True)
+    ours = prepare_bts(
+        raw, registrations(icao24s, str(registry)), date(2024, 1, 15), date(2024, 1, 22)
+    )
+    theirs = pd.read_parquet(ROOT / "data/bts_week.parquet").rename(columns=PROTO_BTS_COLUMNS)
+    key = lambda d: set(map(tuple, d[list(BTS_FLIGHT_COLUMNS)].astype(str).to_numpy().tolist()))
+    assert key(ours) == key(theirs)

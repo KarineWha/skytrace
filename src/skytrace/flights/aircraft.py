@@ -22,17 +22,18 @@ import pandas as pd
 REGISTRY_URL = "https://s3.opensky-network.org/data-samples/metadata/aircraftDatabase-{month}.csv"
 
 
-def build_aircraft_types(icao24s: set[str], registry: str) -> pd.DataFrame:
+def read_registry(icao24s: set[str], registry: str, columns: list[str]) -> pd.DataFrame:
+    """Rows of the OpenSky aircraft database (path or URL) for the given addresses."""
     frames = []
-    for chunk in pd.read_csv(
-        registry,
-        usecols=["icao24", "registration", "typecode"],
-        dtype="string",
-        chunksize=100_000,
-    ):
+    for chunk in pd.read_csv(registry, usecols=columns, dtype="string", chunksize=100_000):
         chunk["icao24"] = chunk.icao24.str.strip().str.lower()
         frames.append(chunk[chunk.icao24.isin(icao24s)])
-    data = pd.concat(frames).dropna(subset=["typecode"]).drop_duplicates()
+    return pd.concat(frames, ignore_index=True)
+
+
+def build_aircraft_types(icao24s: set[str], registry: str) -> pd.DataFrame:
+    data = read_registry(icao24s, registry, ["icao24", "registration", "typecode"])
+    data = data.dropna(subset=["typecode"]).drop_duplicates()
     data["typecode"] = data.typecode.str.strip().str.upper()
     data = data[data.typecode.str.fullmatch(r"[A-Z0-9]{2,4}")]
     data = data[~data.duplicated("icao24", keep=False)]

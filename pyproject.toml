@@ -14,6 +14,7 @@ dependencies = [
     "pandas",
     "pyyaml",
     "requests",
+    "airportsdata",  # airport time zones for BTS route matching
 ]
 
 [project.optional-dependencies]
