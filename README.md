@@ -23,14 +23,16 @@ Big Data course project by Amala Rashmi Kumar, Karine Chen, Siddhi Mhatre and Si
 
 *Last updated November 24, 2026.*
 
-| Workstream | Owner | GitHub | State | Next step |
-|---|---|---|---|---|
-| 1. Flight data | Siddhi Mhatre | siddhimh | **Working.** Download, cleaning, flight segmentation and grid keys run in Spark and produce the `flights` table. Matches the prototype's flight results exactly | Run from raw downloads; airport routes |
-| 2. Weather data | _to be named_ | | Not started here. The prototype downloads ERA5 (`weather.py`) | `weather` table with `grid_key` |
-| 3. Modeling and mitigation | _to be named_ | | Not started here. The prototype has the contrail tests, CoCiP and altitude scenarios | Decide join versus interpolation |
-| 4. Validation, scaling, dashboard | _to be named_ | | Not started here. The prototype has benchmarks, a dashboard and a report | OpenContrails date gap (below) |
+The whole pipeline already runs end to end in [prototype/](prototype/) for January 15–21, 2024: flight data, weather, contrail screening, CoCiP climate impact, altitude scenarios, Spark benchmarks, dashboard and report. The `src/skytrace/` package is the same work split into the four workstreams, with shared contracts and tests; the flight stage is the first part moved over.
 
-Task lists and milestones for every workstream are in [docs/workplan.md](docs/workplan.md).
+| Workstream | Owner | GitHub | In `prototype/` | In `src/skytrace/` |
+|---|---|---|---|---|
+| 1. Flight data | Siddhi Mhatre | siddhimh | Done | **Done.** Download, cleaning, segmentation, grid keys and the `flights` table; matches the prototype exactly. Next: raw downloads, airport routes |
+| 2. Weather data | _to be named_ | | Done (`weather.py`) | To move over: `weather` table with `grid_key` |
+| 3. Modeling and mitigation | _to be named_ | | Done (`stream_worker.py`, `model.py`) | To move over, after deciding join versus interpolation |
+| 4. Validation, scaling, dashboard | _to be named_ | | Done (`scaling.py`, `dashboard.py`, `report.py`); no satellite validation for 2024 | To move over; see the satellite date gap below |
+
+Task lists and milestones for moving each workstream over are in [docs/workplan.md](docs/workplan.md).
 
 What changed since the minutes:
 
