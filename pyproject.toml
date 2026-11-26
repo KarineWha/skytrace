@@ -18,9 +18,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-weather = ["xarray", "netcdf4", "cdsapi"]
-modeling = ["pycontrails"]
+# Weather, contrail screening and CoCiP (versions the study was run with).
+science = [
+    "numpy>=2.4",
+    "scipy>=1.17",
+    "xarray>=2026.9",
+    "numcodecs>=0.15",
+    "pycontrails==0.66.1",
+    "matplotlib>=3.10",
+]
+dashboard = ["streamlit==1.67.0", "plotly==7.1.0"]
+live = ["eccodes>=2.50"]    # GFS forecasts for the live stream
 dev = ["pytest", "ruff"]
+all = ["skytrace[science,dashboard,live,dev]"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -31,4 +41,3 @@ pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["prototype"]   # reference code, kept as written
