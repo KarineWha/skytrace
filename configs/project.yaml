@@ -42,6 +42,25 @@ flights:
   max_ground_speed_ms: 350      # a larger implied speed starts a new segment
   max_vertical_rate_ms: 33.3333333   # 1,000 m per 30 s; a larger climb or drop starts a new segment
 
+weather:
+  # ERA5 from Google's analysis-ready ARCO-ERA5 store (public, no account).
+  store: https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3
+  met_levels_hpa: [150, 175, 200, 225, 250, 300, 350, 400, 450]
+  met_every_hours: 6            # pressure-level fields every 6 h, plus the study's last hour
+  # Padded domain so modelled contrails can drift outside the flight region.
+  domain: {lat_min: 28.0, lat_max: 56.0, lon_min: -115.0, lon_max: -70.0}
+
+contrails:
+  engine_efficiency: 0.35       # Schmidt-Appleman screening
+  altitude_shifts_ft: [-4000, -2000, 2000, 4000]
+  shift_band_ft: [28000, 41000] # alternative altitudes must stay within FL280-FL410
+  min_favorable_seconds: 60     # a flight segment counts as exposed after one minute
+
+modeling:
+  segments: 28                  # cruise sections run through CoCiP (0 = every eligible one)
+  alternatives: 3               # highest-warming sections that get the altitude alternatives
+  max_age_hours: 12             # how long CoCiP follows each contrail
+
 paths:
   raw: data/raw
   interim: data/interim

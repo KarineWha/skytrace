@@ -28,6 +28,7 @@ from pathlib import Path
 import pandas as pd
 from pyspark.sql import functions as F
 
+from skytrace.common.spark import spark_session
 from skytrace.flights.routes import (
     airport_pairs,
     bts_frame,
@@ -39,7 +40,6 @@ from skytrace.flights.routes import (
     registrations,
     segment_times,
 )
-from skytrace.flights.session import spark_session
 
 
 def main(argv: list[str] | None = None) -> None:

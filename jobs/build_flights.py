@@ -30,7 +30,7 @@ import yaml
 from pyspark import StorageLevel
 from pyspark.sql import functions as F
 
-from skytrace.flights.session import spark_session
+from skytrace.common.spark import spark_session
 from skytrace.flights.transform import (
     apply_steps,
     boxes_from_config,
