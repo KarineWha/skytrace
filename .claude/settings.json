@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git fetch *)",
+      "Bash(git rev-list *)",
+      "Bash(git merge *)",
+      "Bash(python jobs/*)",
+      "Bash(pytest*)",
+      "Bash(ruff check *)",
+      "Bash(ruff format *)",
+      "Bash(streamlit run dashboard/app.py*)"
+    ]
+  }
+}
