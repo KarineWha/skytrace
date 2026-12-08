@@ -4,11 +4,13 @@
 
 SkyTrace finds flights likely to leave persistent contrails, estimates how much warming those contrails cause, and tests whether flying 2,000–4,000 ft higher or lower would avoid that warming without burning much extra fuel. Historical flight and weather data are the test bed; the long-term use is climate-aware flight planning with forecast weather.
 
-Big Data course project by Amala Rashmi Kumar, Karine Chen, Siddhi Mhatre and Simranjeet Singh. Scope comes from the [November 2026 meeting minutes](docs/SkyTrace_Meeting_Minutes_and_Project_Scope.pdf).
+Big Data course project by Amala Rashmi Kumar, Karine Chen, Siddhi Mhatre and Simranjeet Singh. The original project scope is in [docs/SkyTrace_Meeting_Minutes_and_Project_Scope.pdf](docs/SkyTrace_Meeting_Minutes_and_Project_Scope.pdf).
 
 ## Contents
 
-- [Where things stand](#where-things-stand)
+- [At a glance](#at-a-glance)
+- [Team](#team)
+- [Study design](#study-design)
 - [How the pipeline works](#how-the-pipeline-works)
 - [Getting started](#getting-started)
 - [Running the study](#running-the-study)
@@ -16,45 +18,38 @@ Big Data course project by Amala Rashmi Kumar, Karine Chen, Siddhi Mhatre and Si
 - [Streaming demo](#streaming-demo)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
-- [Results so far](#results-so-far)
+- [Results](#results)
 - [Known limitations](#known-limitations)
-- [Shared contracts](#shared-contracts)
-- [Decisions waiting for sign-off](#decisions-waiting-for-sign-off)
-- [How we work](#how-we-work)
+- [Conventions](#conventions)
 - [Data sources and credits](#data-sources-and-credits)
 
-## Where things stand
+## At a glance
 
-*Last updated December 8, 2026.*
+- **Data:** 253M raw ADS-B positions for January 15–21, 2024, reduced by Spark to 4.2M cruise positions over 36–46°N, 90–80°W and matched to ERA5 weather.
+- **Which flights form contrails?** 11,099 of 62,196 flight segments (18%) spent at least a minute in contrail-prone air.
+- **How much warming?** Of 1,130 flights modelled with CoCiP, the 10% with the most warming cause 79.5% of it. Net warming is 1,264 TJ.
+- **Can it be avoided?** Flying 4,000 ft higher avoids 90% of those top flights' warming, with a median fuel change of −27 kg.
+- **Scaling:** building flights from all 253M raw rows runs 3.0× faster on 8 cores than on 1.
 
-**Demo on Wednesday, December 9:** [docs/scope_status.md](docs/scope_status.md) checks each item of the original scope against what the repo does, suggests a 10-minute demo order and lists what to finish before then.
+Details are in [Results](#results).
 
-The whole pipeline is in `src/skytrace/`. It runs end to end with one command, from raw downloads to the dashboard, plus a second command for the full climate model (`jobs/run_cocip.py`). It started as Amala's end-to-end prototype (`skytrace-codex`). Every part has since been moved into this package, split by workstream, with tests, and checked against her results (see [Results so far](#results-so-far)). The prototype scripts have been removed. `prototype/` keeps only her result tables, which the comparison tests read.
+## Team
 
-New since November 26:
+| Workstream | Owner | GitHub | Code in `src/skytrace/` |
+|---|---|---|---|
+| 1. Flight data | Siddhi Mhatre | siddhimh | `flights/`: download, cleaning, flight segments, grid keys, aircraft types, airline and airports from BTS |
+| 2. Weather data | Amala Rashmi Kumar | | `weather/`: ERA5 download, daily weather slabs, GFS forecasts for live mode |
+| 3. Modeling and mitigation | Karine Chen | | `modeling/`: contrail screening per position, CoCiP warming and Poll–Schumann fuel on Spark, altitude scenarios |
+| 4. Validation, scaling, dashboard | Simranjeet Singh | simranmultani197 | `validation/`, `streaming/`, `dashboard/`: summaries, region pilot, report, checks, benchmarks, streaming, dashboard |
 
-- **CoCiP runs on Spark for every candidate flight** ([jobs/run_cocip.py](jobs/run_cocip.py)): 1,130 flights modelled and 113 rerun at other altitudes, in 34 s on an Apple M4 laptop and under 2 minutes under WSL (`local[8]`). Before, CoCiP covered a sample of 28 sections.
-- **The dashboard has been rebuilt**: 7 pages in two sidebar sections, each opening with a one-sentence takeaway. See [Dashboard and report](#dashboard-and-report).
-- **A full rerun on December 6–7** reproduced the November results, and all checks passed.
-- **A second full rerun on December 8**, on an Apple M4 laptop, reproduced every figure in [Results so far](#results-so-far). Only the run times changed.
-- **Scaling measured on 1 to 8 cores** for the two heavy stages: building flights from all 253M raw rows runs 3.0× faster on 8 cores than on 1. See [Results so far](#results-so-far).
+## Study design
 
-| Workstream | Owner | GitHub | In `src/skytrace/` | Next |
-|---|---|---|---|---|
-| 1. Flight data | Siddhi Mhatre | siddhimh | `flights/`: download, cleaning, flight segments, grid keys, aircraft types, airline and airports from BTS | Run on the cluster over more weeks |
-| 2. Weather data | Amala Rashmi Kumar | | `weather/`: ERA5 download, daily weather slabs, GFS forecasts for live mode | Humidity correction for ERA5; sign off the weather-matching method |
-| 3. Modeling and mitigation | Karine Chen | | `modeling/`: contrail screening per position, CoCiP warming and Poll–Schumann fuel (on Spark for every candidate flight), altitude scenarios | Choose the climate metric; add `run_cocip.py` to `run_pipeline.py` |
-| 4. Validation, scaling, dashboard | Simranjeet Singh | simranmultani197 | `validation/`, `streaming/`, `dashboard/`: summaries, region pilot, report, checks, benchmarks, streaming, dashboard | Find a way to validate against observed contrails; cluster benchmarks; fix the stream replay rerun (see [Known limitations](#known-limitations)) |
+- **Flight data comes from ADSB.lol.** It has every day from February 2023 to August 2026. OpenSky's public weekly state-vector files, named in the original scope, only covered Mondays of 2017–2022 and were removed in November 2026.
+- **Region and dates:** January 15–21, 2024, seven consecutive days, in the eastern half of the original box (36–46°N, 90–80°W), at or above 7,000 m. A one-day pilot ranked this box first on traffic, contrail-prone weather, satellite overlap and storage.
+- **Weather is interpolated to each position, not joined on a grid key.** Spark workers interpolate temperature and humidity from small daily weather files in time, pressure, latitude and longitude. No weather table is built and nothing large is shuffled. `flights` also carries `grid_key`, so a grid join remains possible.
+- **The screening runs both as a batch job and as a Spark Structured Streaming job.** The study uses the batch job. The streaming job runs the same screening on data arriving live.
 
-Task lists per workstream are in [docs/workplan.md](docs/workplan.md). That file, [docs/schemas.md](docs/schemas.md) and [docs/data_dictionary.md](docs/data_dictionary.md) still describe the flight stage in most detail. The newer tables (`waypoints`, `flight_screening` and the other summaries) are described in the module docstrings until they are added there.
-
-What changed since the minutes:
-
-- **Flight data comes from ADSB.lol, not OpenSky.** OpenSky's public weekly state-vector files were removed in November 2026, and they only covered Mondays of 2017–2022. ADSB.lol has every day from February 2023 to August 2026.
-- **Proposed study setup:** January 15–21, 2024, seven consecutive days, in the eastern half of the original box (36–46°N, 90–80°W), at or above 7,000 m. A one-day pilot ranked this box first; see [decisions.md](docs/decisions.md) 1 and 2.
-- **Weather is interpolated to each position, not joined on grid key.** Spark workers interpolate temperature and humidity from small daily weather files in time, pressure, latitude and longitude. No weather table is built and nothing large is shuffled. `flights` still carries `grid_key` in case the team prefers a join later.
-- **The screening runs both as a batch job and as a Spark Structured Streaming job.** The study uses the batch job. The streaming job is a demo of the same screening on data arriving live.
-- **OpenContrails cannot validate these dates.** Its labels cover April 2019 to April 2020, which never overlaps ADSB.lol.
+Column definitions are in [docs/schemas.md](docs/schemas.md) and [docs/data_dictionary.md](docs/data_dictionary.md). The reasoning behind each choice is in the decision log, [docs/decisions.md](docs/decisions.md).
 
 ## How the pipeline works
 
@@ -91,7 +86,7 @@ flowchart LR
    - **Altitude reruns.** The top 10% of flights by warming are rerun 2,000 and 4,000 ft higher and lower, as long as the new altitude stays inside FL280–FL410.
    - **On Spark,** flights are grouped by day and hash bucket and modelled with `applyInPandas`. Each worker loads a day's weather once.
 
-   [jobs/run_models.py](jobs/run_models.py) is the single-machine version on a 28-section sample (`modeling.segments` in the config). `run_pipeline.py` still runs this one, not `run_cocip.py`.
+   [jobs/run_models.py](jobs/run_models.py) is a single-machine version on a 28-section sample (`modeling.segments` in the config). `run_pipeline.py` runs this sample version; `run_cocip.py` runs the full model.
 8. **Benchmarks, report and checks.**
    - [jobs/benchmark.py](jobs/benchmark.py) times the screening on 1 core, 2 cores and a 2-executor local cluster, for 1, 3 and 7 days.
    - The report goes to `SkyTrace.html`.
@@ -153,12 +148,12 @@ python jobs/run_pipeline.py --from match_weather               # resume from a s
 python jobs/run_cocip.py --master "local[4]"                   # then: CoCiP for every candidate flight
 ```
 
-`run_pipeline.py` does not run `run_cocip.py` yet, so run it afterwards. With `local[8]` it takes about 2 minutes under WSL and 34 s on an Apple M4. Without it, the dashboard shows the 28-section sample from `run_models.py`.
+`run_pipeline.py` runs the 28-section sample model, so run `run_cocip.py` afterwards for every candidate flight. With `local[8]` it takes about 2 minutes under WSL and 34 s on an Apple M4. Without it, the dashboard shows the 28-section sample from `run_models.py`.
 
 `--download` fetches the seven ADSB.lol days (about 2.8 GB) and, for routes, the BTS month and OpenSky aircraft database (about 120 MB).
 
 **ERA5 is not downloaded by default.** The script expects the cropped files in `data/raw/era5/`: 29 `met-*.nc` and 167 `rad-*.nc`, about 175 MB in total. To get them, either:
-- **copy them from a teammate who has them** (ask Siddhi), or
+- **copy them** from a machine that already has them, or
 - **download them** with `--download-weather` (or `python -m skytrace.weather.era5`). The store only serves whole global chunks, so this transfers about 15 GB to keep those 175 MB.
 
 With `local[8]`, the run takes about 10 minutes on a laptop under WSL and about 2 minutes on an Apple M4, plus the benchmark if requested. Every step is also a command of its own:
@@ -178,7 +173,7 @@ With `local[8]`, the run takes about 10 minutes on a laptop under WSL and about 
 | Benchmark | `python jobs/benchmark.py` | `spark_benchmarks.csv` |
 | Report, checks, manifest | `python -m skytrace.validation.report` / `.checks` / `.manifest` | `SkyTrace.html`, `input_manifest.csv` |
 
-**On a cluster**, the Spark jobs take Hadoop paths through `--master yarn` and their path options. The usage notes at the top of [jobs/build_flights.py](jobs/build_flights.py), [jobs/match_weather.py](jobs/match_weather.py), [jobs/benchmark.py](jobs/benchmark.py) and [jobs/run_cocip.py](jobs/run_cocip.py) show how to ship the weather files to the workers. Nothing has been run on a cluster yet.
+**On a cluster**, the Spark jobs take Hadoop paths through `--master yarn` and their path options. The usage notes at the top of [jobs/build_flights.py](jobs/build_flights.py), [jobs/match_weather.py](jobs/match_weather.py), [jobs/benchmark.py](jobs/benchmark.py) and [jobs/run_cocip.py](jobs/run_cocip.py) show how to ship the weather files to the workers.
 
 ## Dashboard and report
 
@@ -238,35 +233,30 @@ To rebuild flight segments and summaries from a stream's output, run `python job
 
 ```bash
 pytest                                                        # 47 tests, a few minutes
-SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py   # comparison with Amala's results, ~4 min
+SKYTRACE_PROTOTYPE_DIR=prototype pytest tests/test_prototype_parity.py   # comparison with the original prototype, ~4 min
 ```
 
 What gets skipped:
 - **Spark tests** skip themselves when Java is missing.
 - **Weather, screening and pilot tests** skip without the `science` install option.
-- **The comparison tests** need her input and per-position files, which are not in git: `prototype/data/` (270 MB) and `prototype/results/waypoints/` (160 MB). Copy them from the original `skytrace-codex` zip into `prototype/` first.
+- **The comparison tests** need the prototype's input and per-position files, which are not in git: `prototype/data/` (270 MB) and `prototype/results/waypoints/` (160 MB). Copy them from the original `skytrace-codex` zip into `prototype/` first.
 
-The comparison tests check:
-- the flight IDs of every position;
-- the contrail flags at every altitude for every position;
-- the daily, hourly, per-flight, corridor and route summaries;
-- the region pilot;
-- the selection of flights for CoCiP, and one CoCiP run.
+The comparison tests check flight IDs, contrail flags, summaries, the region pilot and the CoCiP flight selection against the prototype's results.
 
 ## Repository layout
 
 ```
 configs/project.yaml          shared settings: region, days, levels, flight, contrail and model parameters
-docs/                         work plan, decision log, schemas, data dictionary, meeting minutes
+docs/                         schemas, data dictionary, decision log, project scope
 src/skytrace/
   config.py                   loads project.yaml, resolves data folders
-  common/grid.py              grid_key reference implementation (shared contract)
+  common/grid.py              grid_key reference implementation
   common/spark.py             Spark session settings used by every job
-  flights/                    Siddhi: adsblol.py, transform.py, aircraft.py, routes.py
-  weather/                    Amala: era5.py, slabs.py, gfs.py
-  modeling/                   Karine: screening.py, matching.py, cocip.py, cocip_spark.py (CoCiP on Spark)
-  validation/                 Simranjeet: summaries.py, pilot.py, report.py, checks.py, manifest.py, benchmarks.py
-  streaming/                  Simranjeet: query.py (Structured Streaming), feeds.py (replay and OpenSky producers)
+  flights/                    adsblol.py, transform.py, aircraft.py, routes.py
+  weather/                    era5.py, slabs.py, gfs.py
+  modeling/                   screening.py, matching.py, cocip.py, cocip_spark.py (CoCiP on Spark)
+  validation/                 summaries.py, pilot.py, report.py, checks.py, manifest.py, benchmarks.py
+  streaming/                  query.py (Structured Streaming), feeds.py (replay and OpenSky producers)
 jobs/                         one entry point per step, plus run_pipeline.py for most of them
 dashboard/
   app.py                      Streamlit entry point: page list and navigation
@@ -274,19 +264,17 @@ dashboard/
   views/                      one file per page
 .streamlit/config.toml        dashboard theme (read when Streamlit starts from the repo root)
 tests/                        pytest, including test_prototype_parity.py
-prototype/results/            Amala's result tables and report, used by the comparison tests
+prototype/results/            the original prototype's result tables, used by the comparison tests
 data/                         local data only, git-ignored: raw/, interim/, processed/
 ```
 
-## Results so far
+## Results
 
 The study run used January 15–21, 2024, in the eastern box, starting from the raw ADSB.lol files:
 
 - **Traffic:** 4,217,730 cruise positions from 11,476 aircraft in 62,196 flight segments.
 - **Routes:** 34,396 segments (55.3%) matched to a BTS flight. The rest are flights BTS does not cover (international, cargo, private) or aircraft without a unique tail number.
-- **Weather coverage:** 4,120,765 positions had weather. Of the 96,965 without:
-  - 54,556 are above about 44,600 ft, higher than the top ERA5 level used (150 hPa);
-  - 42,409 fall in the study's last hour, after the final ERA5 time.
+- **Weather coverage:** 4,120,765 positions (97.7%) had weather. The rest are above the top ERA5 level used (150 hPa, about 44,600 ft) or in the study's last hour, after the final ERA5 time.
 - **Contrail-prone air:** 206,504 of those positions (5.0%) were in contrail-prone air, from 16.4% of positions on January 18 down to 0.1% on January 20.
 - **Climate model** (`run_cocip.py`, `local[8]`: 34 s on an Apple M4, 111 s under WSL):
   - 11,099 flight segments spent at least a minute in contrail-prone air. 9,729 of them end early enough for 12 hours of ERA5 weather, so they are the CoCiP candidates.
@@ -317,69 +305,24 @@ The study run used January 15–21, 2024, in the eastern box, starting from the 
   - Screening the 4.2M filtered positions (`benchmark.py`) is quick for the whole week: 8.7 s on 1 core and 6.3 s on 2 (1.4×) on the M4, against 62 s and 28 s (2.2×) under WSL.
 - **Streaming:** the replay processed all 4,217,730 positions in 7 micro-batches, one per day.
 
-**Compared with Amala's prototype:** aircraft, segments, routes and favorable positions are identical. There are two differences:
-
-- **26 more positions.** All of them lie exactly on 90°W, the shared edge of the west and east boxes. Spark reads the raw decimal longitude as exactly −90.0, which places them in the east box. The prototype's pyarrow conversion read it as −90.00000000000001, which placed them in the west box.
-- **One of the 39 CoCiP runs.** Flight `a07fa6_1705598189` gives 4,208 GJ against her 817 GJ. She ran pycontrails 0.63.5, while this package pins 0.66.1. Rerun with 0.63.5, it gives 816.6 GJ, so the difference comes from the library version. The other 38 runs agree within 0.03 GJ, and fuel agrees exactly.
-
 ## Known limitations
 
 - **No validation against observed contrails.** The satellite labels (OpenContrails) end in April 2020 and our flight data starts in February 2023. The flags and warming figures are model estimates only.
 - **Only steady cruise sections are modelled.** Of the 9,729 candidate flights, 1,130 have a section CoCiP can run on (see step 7 of [How the pipeline works](#how-the-pipeline-works)). Climbs, descents and flights with patchy reception are left out, and each flight is modelled on one section only.
-- **`run_pipeline.py` does not run `run_cocip.py` yet.** Run it after the pipeline.
-- **Rerunning the stream replay processes nothing.** `stream_match.py replay` reuses `data/interim/stream/replay/checkpoint`. That checkpoint already marks every inbox file as done, so a second run writes empty batches to `stream_progress.json`. Until this is fixed, delete `data/interim/stream/replay/checkpoint/` and `data/interim/stream/replay/matched/` before rerunning.
+- **`run_pipeline.py` does not run `run_cocip.py`.** Run it after the pipeline.
+- **Rerunning the stream replay processes nothing.** `stream_match.py replay` reuses `data/interim/stream/replay/checkpoint`. That checkpoint already marks every inbox file as done, so a second run writes empty batches to `stream_progress.json`. To rerun, first delete `data/interim/stream/replay/checkpoint/` and `data/interim/stream/replay/matched/`.
 - **Some contrails leave the weather area.** A few contrails drift outside the padded ERA5 domain during their 12-hour life. Their warming is then cut short.
 - **No humidity correction.** ERA5 humidity is used as is, which can bias the persistence test. pycontrails offers humidity scaling for exactly this.
 - **CoCiP's altitude reruns don't use extra cores.** The rerun step takes about 11 s whether Spark has 1 or 8 cores, so CoCiP as a whole is only 1.6× faster on 8 cores.
 - **Single machine only.** Everything has run on one machine for one week. Cluster runs and larger date ranges are untested.
 
-## Shared contracts
-
-These let four people work in parallel. Agree any change to one with all four owners before pushing it.
+## Conventions
 
 - **Time:** every timestamp is UTC. Spark jobs set `spark.sql.session.timeZone=UTC`; the grid-key code refuses to run otherwise.
 - **Grid key:** `<YYYYMMDDHH>_<level_hPa>_<lat_idx>_<lon_idx>`, defined in [src/skytrace/common/grid.py](src/skytrace/common/grid.py). It uses the nearest 0.25° grid point, the hour floored, and barometric altitude converted to the nearest configured pressure level. The Spark version in `flights` is tested against it point by point.
-- **Schemas:** column names, types and units are in [docs/schemas.md](docs/schemas.md) for `flights` and `flight_routes`. The other tables are described in their module docstrings for now.
+- **Schemas:** column names, types and units are in [docs/schemas.md](docs/schemas.md) for `flights` and `flight_routes`. The other tables are described in their module docstrings.
 - **Contrail flags:** `pcr_0` is the flag at the recorded altitude; `pcr_m4000`, `pcr_m2000`, `pcr_p2000` and `pcr_p4000` are the shifted altitudes. Each is 1, 0, or null (no weather, or shifted outside FL280–FL410).
-- **Configuration:** region, study days, levels, and flight, contrail and model parameters live in [configs/project.yaml](configs/project.yaml). Do not hard-code them.
-
-## Decisions waiting for sign-off
-
-Full log in [docs/decisions.md](docs/decisions.md). Proposed and needing everyone's review:
-
-- **1.** Study box 36–46°N, 90–80°W.
-- **2.** Study dates January 15–21, 2024.
-- **10.** ADSB.lol as the flight source.
-- **11.** Flight cleaning and segmentation rules.
-- **12.** Matching flights to BTS airline records.
-- **Weather matching by interpolation on the workers,** instead of a `weather` table joined on `grid_key` (what the code does now).
-- **Contrail and model settings in `project.yaml`:** engine efficiency 0.35, and shifts of ±2,000 and ±4,000 ft within FL280–FL410.
-- **Which flights get modelled and rerun:** `run_cocip.py` models every candidate's most exposed steady cruise section, and reruns the top 10% by warming at the shifted altitudes (`--top-fraction 0.1`). The sample sizes in `project.yaml` (28 sections, alternatives for 3) now apply only to `run_models.py`.
-
-Still open:
-- the validation dataset and dates;
-- the climate metric;
-- ERA5 humidity scaling;
-- cluster availability;
-- the integration deadline.
-
-## How we work
-
-Work lands on `main`, with no pull requests. Pushing needs write access to the GitHub repo, so ask Siddhi to add you as a collaborator.
-
-```bash
-git pull --rebase    # before you start, and again right before you push
-pytest               # must pass before you push
-git push
-```
-
-- If `git push` is rejected, someone pushed first: run `git pull --rebase`, rerun `pytest`, then push. Never `git push --force` on `main`.
-- `main` must always run. Do not push failing tests or half-finished code another workstream imports.
-- Commit small and often, one change per commit, so rebases rarely conflict and a bad commit is easy to `git revert`.
-- Stay in your own folders: `src/skytrace/<workstream>/`, your jobs in `jobs/`, your tests. Agree changes to `src/skytrace/common/`, `configs/` or `docs/schemas.md` with all four owners before pushing them, and log them in [docs/decisions.md](docs/decisions.md).
-- Develop on the smallest sample that shows the behaviour, then scale. State the sample size in the commit message.
-- No data files and no credentials in git. `data/` and common data formats are git-ignored; API keys stay in your home directory. The one exception is the small result tables in `prototype/results/`.
-- Write down where each raw file came from and how to download it again, so anyone can rebuild the tables.
+- **Configuration:** region, study days, levels, and flight, contrail and model parameters live in [configs/project.yaml](configs/project.yaml). Change them there, not in the code.
 
 ## Data sources and credits
 
