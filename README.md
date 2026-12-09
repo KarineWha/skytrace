@@ -98,7 +98,7 @@ Settings (region, days, levels, flight rules, contrail and model parameters) are
 |---|---|---|
 | [ADSB.lol](https://github.com/adsblol/globe_history_2024) daily positions | Aircraft address, time, position, barometric altitude, speed; about 400 MB per day worldwide | flights |
 | [OpenSky aircraft database](https://opensky-network.org/data/aircraft) | Aircraft type and tail number per address | aircraft types, routes |
-| [BTS on-time performance](https://transtats.bts.gov/) | US domestic airline flights with tail numbers and times | routes |
+| [BTS on-time performance](https://transtats.bts.gov/) | U.S. Bureau of Transportation Statistics (BTS) US domestic airline flights with tail numbers and times | routes |
 | [ERA5](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels) via [ARCO-ERA5](https://github.com/google-research/arco-era5) | Temperature, humidity, wind, cloud ice on pressure levels; top-of-atmosphere radiation | screening, CoCiP |
 | [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) | Forecast temperature and humidity | live streaming only |
 | [OpenContrails](https://arxiv.org/abs/2304.02122) | Labelled contrails in GOES-16 images, April 2019 to April 2020 | region pilot (no overlap with our dates) |
