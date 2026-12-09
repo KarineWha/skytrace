@@ -22,6 +22,8 @@ import pyarrow.dataset as ds
 import streamlit as st
 
 from skytrace.config import data_paths, load_config, study_days
+from skytrace.modeling.cocip import KG_CO2_PER_KG_FUEL
+from skytrace.modeling.screening import flag_column
 
 CFG = load_config(os.environ.get("SKYTRACE_CONFIG"))
 PATHS = data_paths(CFG)
@@ -413,6 +415,8 @@ def cocip() -> tuple[pd.DataFrame, pd.DataFrame, str] | None:
     c = c.merge(meta, on="flight_id", how="left")
     c["ef_TJ"] = c.energy_forcing_J / 1e12
     c["avoided_TJ"] = c.avoided_ef_J / 1e12
+    if "extra_co2_kg" not in c:
+        c["extra_co2_kg"] = KG_CO2_PER_KG_FUEL * c.extra_fuel_kg
     c["aircraft"] = c.modeled_type.astype("string") + np.where(c.type_imputed.astype(bool), "*", "")
     base = c[c.shift_ft == 0].copy()
     shifts = c[c.shift_ft != 0].copy()
@@ -421,7 +425,8 @@ def cocip() -> tuple[pd.DataFrame, pd.DataFrame, str] | None:
 
 
 def shift_summary(base: pd.DataFrame, shifts: pd.DataFrame) -> pd.DataFrame:
-    """Per altitude change: flights, share of their baseline warming avoided, fuel change."""
+    """Per altitude change: flights, share of their baseline warming avoided, fuel and CO₂
+    change."""
     ef = base.set_index("flight_id").ef_TJ
     rows = []
     for shift, g in shifts.groupby("shift_ft"):
@@ -436,6 +441,8 @@ def shift_summary(base: pd.DataFrame, shifts: pd.DataFrame) -> pd.DataFrame:
                 "pct_avoided": 100 * g.avoided_TJ.sum() / baseline if baseline else np.nan,
                 "median_extra_fuel_kg": g.extra_fuel_kg.median(),
                 "total_extra_fuel_kg": g.extra_fuel_kg.sum(),
+                "median_extra_co2_kg": g.extra_co2_kg.median(),
+                "total_extra_co2_kg": g.extra_co2_kg.sum(),
             }
         )
     columns = [
@@ -447,6 +454,8 @@ def shift_summary(base: pd.DataFrame, shifts: pd.DataFrame) -> pd.DataFrame:
         "pct_avoided",
         "median_extra_fuel_kg",
         "total_extra_fuel_kg",
+        "median_extra_co2_kg",
+        "total_extra_co2_kg",
     ]
     out = pd.DataFrame(rows, columns=columns)
     return out.sort_values("shift_ft", ascending=False).reset_index(drop=True)
@@ -458,7 +467,7 @@ def best_shift(shifts: pd.DataFrame) -> pd.DataFrame:
         return shifts.assign(best_change=pd.Series(dtype=str))
     best = shifts.loc[shifts.groupby("flight_id").avoided_TJ.idxmax()].copy()
     best["best_change"] = best.shift_ft.map(fmt_shift)
-    return best[["flight_id", "best_change", "avoided_TJ", "extra_fuel_kg"]]
+    return best[["flight_id", "best_change", "avoided_TJ", "extra_fuel_kg", "extra_co2_kg"]]
 
 
 def top_share(ef: pd.Series, fraction: float = 0.1) -> float:
@@ -494,6 +503,57 @@ def cocip_track() -> pd.DataFrame:
     w = w[(w.shift_ft.astype(int) == 0) & w.error.isna()].drop(columns=["error", "shift_ft"])
     w["ef_TJ"] = w.ef_j / 1e12
     return w.drop(columns="ef_j").reset_index(drop=True)
+
+
+def solar_time_h(time_utc: pd.Series, lon) -> np.ndarray:
+    """Local mean solar time in hours: UTC plus longitude / 15. The equation of time
+    (under 20 minutes) is ignored."""
+    t = pd.to_datetime(time_utc)
+    hours = (t - t.dt.normalize()).dt.total_seconds().to_numpy() / 3600
+    return (hours + np.asarray(lon, dtype=float) / 15) % 24
+
+
+def solar_elevation_deg(time_utc: pd.Series, lat, lon) -> np.ndarray:
+    """Approximate solar elevation: declination from the day of year, hour angle from
+    `solar_time_h`. Good to about a degree, enough to tell day from night."""
+    t = pd.to_datetime(time_utc)
+    decl = np.radians(-23.44 * np.cos(np.radians(360 / 365 * (t.dt.day_of_year.to_numpy() + 10))))
+    phi = np.radians(np.asarray(lat, dtype=float))
+    hour_angle = np.radians(15 * (solar_time_h(t, lon) - 12))
+    s = np.sin(phi) * np.sin(decl) + np.cos(phi) * np.cos(decl) * np.cos(hour_angle)
+    return np.degrees(np.arcsin(np.clip(s, -1, 1)))
+
+
+@st.cache_data(show_spinner="Placing contrails in day and night…")
+def contrail_sun() -> pd.DataFrame:
+    """Baseline CoCiP waypoints with the local solar hour each contrail formed and whether
+    the sun was up then. Waypoints without a persistent contrail have `ef_TJ` 0."""
+    w = cocip_track()
+    w = w.assign(ef_TJ=w.ef_TJ.fillna(0.0))
+    w["solar_hour"] = np.floor(solar_time_h(w.time, w.longitude)).astype(int)
+    w["daylight"] = solar_elevation_deg(w.time, w.latitude, w.longitude) > 0
+    return w
+
+
+@st.cache_data(show_spinner="Counting contrail-prone positions at every altitude…")
+def shift_exposure() -> pd.DataFrame:
+    """Per day and altitude change (0 = flown): positions and how many were contrail-prone.
+
+    Every altitude is counted over the same positions: those screened at all of them. A
+    shifted altitude outside the FL280–FL410 band gets no flag, so with ±4,000 ft this
+    keeps positions flown at 32,000–37,000 ft."""
+    data = ds.dataset(R / "waypoints", format="parquet", partitioning="hive")
+    shifts = [s for s in sorted({0, *SHIFTS}) if flag_column(s) in data.schema.names]
+    cols = [flag_column(s) for s in shifts]
+    t = data.to_table(columns=[*cols, "date"]).to_pandas().dropna(subset=cols)
+    prone = t[cols].gt(0)
+    prone["day"] = t.date.astype(str)
+    rows = [
+        {"day": day, "shift_ft": s, "positions": len(g), "prone": int(g[c].sum())}
+        for day, g in prone.groupby("day")
+        for s, c in zip(shifts, cols, strict=True)
+    ]
+    return pd.DataFrame(rows, columns=["day", "shift_ft", "positions", "prone"])
 
 
 @st.cache_data(show_spinner="Gridding contrail-prone positions…")
@@ -741,11 +801,13 @@ def shift_dumbbell(summary: pd.DataFrame) -> go.Figure:
             mode="markers",
             name="Shifted",
             marker={"color": BLUE, "size": 12},
-            customdata=np.column_stack([o.pct_avoided, o.median_extra_fuel_kg, o.flights]),
+            customdata=np.column_stack(
+                [o.pct_avoided, o.median_extra_fuel_kg, o.median_extra_co2_kg, o.flights]
+            ),
             hovertemplate=(
                 "<b>%{y}</b>: %{x:,.0f} TJ<br>%{customdata[0]:.0f}% avoided"
-                "<br>%{customdata[1]:+.0f} kg fuel per flight (median)"
-                "<br>%{customdata[2]} flights<extra></extra>"
+                "<br>%{customdata[1]:+.0f} kg fuel · %{customdata[2]:+.0f} kg CO₂ per flight"
+                " (median)<br>%{customdata[3]} flights<extra></extra>"
             ),
         )
     )

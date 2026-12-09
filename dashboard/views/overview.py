@@ -79,11 +79,13 @@ if model and len(base):
     if best is not None:
         items.append(
             {
-                "label": f"Flying {best.change}",
-                "value": f"{best.pct_avoided:.0f}% avoided",
-                "sub": f"{ui.signed(best.median_extra_fuel_kg, 'kg')} fuel per flight",
+                "label": f"Flying {best.change} avoids",
+                "value": f"{best.pct_avoided:.0f}%",
+                "sub": f"of the warming · {ui.signed(best.median_extra_fuel_kg, 'kg')} fuel",
                 "help": "Top 10% of flights by warming, rerun at the shifted altitude. "
-                "Fuel change is the median per flight.",
+                f"Per flight (median): {ui.signed(best.median_extra_fuel_kg, 'kg')} fuel, "
+                f"{ui.signed(best.median_extra_co2_kg, 'kg')} CO₂ "
+                f"({ui.KG_CO2_PER_KG_FUEL} kg of CO₂ per kg of fuel).",
             }
         )
 ui.kpi_row(items)
@@ -144,6 +146,151 @@ with right, ui.card("Do a few flights cause most of it?", "Flights ranked by con
         for t in fig.data[::2]:
             t.hoverinfo = "skip"
         ui.show(fig, MAP_H)
+
+# ------------------------------------------------------------------ day vs night
+sun = ui.contrail_sun() if model else None
+if model and len(base):
+    sun = sun[sun.flight_id.isin(base.flight_id)]
+    sun = sun.assign(warm=sun.ef_TJ.clip(lower=0), cool=sun.ef_TJ.clip(upper=0))
+if model and len(base) and (sun.ef_TJ != 0).any():
+    by_hour = (
+        sun.groupby("solar_hour")
+        .agg(
+            net=("ef_TJ", "sum"),
+            warm=("warm", "sum"),
+            cool=("cool", "sum"),
+            minutes=("ef_TJ", lambda s: int((s != 0).sum())),
+            daylight=("daylight", "mean"),
+        )
+        .reindex(range(24))
+        .fillna({"net": 0.0, "warm": 0.0, "cool": 0.0, "minutes": 0})
+        .astype({"minutes": int})
+        .rename_axis("solar_hour")
+        .reset_index()
+    )
+    by_hour["sun"] = np.select(
+        [by_hour.daylight >= 0.5, by_hour.daylight < 0.5], ["Day", "Night"], default="—"
+    )
+    # Hours when the sun was down for most contrails, as runs of consecutive hours.
+    night = by_hour.solar_hour[by_hour.sun == "Night"].tolist()
+    runs = []
+    for h in night:
+        if runs and h == runs[-1][1] + 1:
+            runs[-1][1] = h
+        else:
+            runs.append([h, h])
+
+    c1, c2 = st.columns([2, 1], gap="medium")
+    with (
+        c1,
+        ui.card(
+            "When do contrails warm, and when do they cool?",
+            "Net contrail warming by local solar time when the contrail formed · shaded: night",
+        ),
+    ):
+        fig = go.Figure()
+        for a, b in runs:
+            fig.add_vrect(
+                x0=a - 0.5, x1=b + 0.5, fillcolor="rgba(25,25,25,0.05)", line_width=0, layer="below"
+            )
+            fig.add_annotation(
+                x=(a + b) / 2,
+                y=1,
+                yref="paper",
+                text="Night",
+                showarrow=False,
+                yanchor="top",
+                font={"color": ui.INK2, "size": 12},
+            )
+        fig.add_hline(y=0, line={"color": ui.AXIS, "width": 1})
+        fig.add_trace(
+            go.Bar(
+                x=by_hour.solar_hour,
+                y=by_hour.net,
+                marker={"color": np.where(by_hour.net >= 0, ui.WARM, ui.COOL)},
+                customdata=np.column_stack([by_hour.warm, by_hour.cool, by_hour.minutes]),
+                hovertemplate="%{x:02d}:00–%{x:02d}:59 solar time<br><b>%{y:+,.0f} TJ</b> net"
+                "<br>%{customdata[0]:,.0f} TJ warming · %{customdata[1]:,.0f} TJ cooling"
+                "<br>%{customdata[2]:,} min of flight leaving a persistent contrail"
+                "<extra></extra>",
+            )
+        )
+        fig.update_xaxes(
+            title="Local solar time when the contrail formed",
+            tickvals=list(range(0, 24, 3)),
+            ticktext=[f"{h:02d}:00" for h in range(0, 24, 3)],
+            range=[-0.6, 23.6],
+        )
+        fig.update_yaxes(title="Net warming (TJ)", tickformat=",")
+        fig.update_layout(showlegend=False)
+        ui.show(fig, 320)
+        ui.data_table(
+            by_hour[["solar_hour", "sun", "minutes", "warm", "cool", "net"]].rename(
+                columns={
+                    "solar_hour": "Solar hour",
+                    "sun": "Sun",
+                    "minutes": "Minutes with a contrail",
+                    "warm": "Warming (TJ)",
+                    "cool": "Cooling (TJ)",
+                    "net": "Net (TJ)",
+                }
+            ),
+            column_config={
+                c: st.column_config.NumberColumn(format="%.0f")
+                for c in ["Warming (TJ)", "Cooling (TJ)", "Net (TJ)"]
+            },
+        )
+
+    with (
+        c2,
+        ui.card(
+            "Do daytime contrails offset night ones?",
+            "Split by whether the sun was up when the contrail formed",
+        ),
+    ):
+        split = (
+            sun.assign(sun=np.where(sun.daylight, "Formed in daylight", "Formed at night"))
+            .groupby("sun")
+            .agg(warm=("warm", "sum"), cool=("cool", "sum"), net=("ef_TJ", "sum"))
+            .reindex(["Formed at night", "Formed in daylight"])  # bottom -> top
+            .fillna(0.0)
+        )
+        fig = go.Figure()
+        for col, name, color in (("warm", "Warming", ui.WARM), ("cool", "Cooling", ui.COOL)):
+            fig.add_trace(
+                go.Bar(
+                    y=split.index,
+                    x=split[col],
+                    orientation="h",
+                    name=name,
+                    marker={"color": color},
+                    hovertemplate=f"%{{y}}<br>{name}: %{{x:,.0f}} TJ<extra></extra>",
+                )
+            )
+        reach = max(float(split.warm.max()), 1.0)
+        for label, r in split.iterrows():
+            fig.add_annotation(
+                x=reach,
+                y=label,
+                text=f"<b>net {ui.signed(r.net, 'TJ')}</b>",
+                showarrow=False,
+                xanchor="left",
+                xshift=8,
+                font={"color": ui.INK, "size": 13},
+            )
+        lo = float(split.cool.min())
+        fig.add_vline(x=0, line={"color": ui.AXIS, "width": 1})
+        fig.update_layout(barmode="relative")
+        fig.update_xaxes(
+            title="Contrail warming (TJ)", tickformat=",", range=[lo * 1.08, reach * 2.0]
+        )
+        fig.update_yaxes(showline=False)
+        ui.show(fig, 320)
+        st.caption(
+            f"Overall net: **{ui.signed(split.net.sum(), 'TJ')}**, the difference between "
+            f"{split.warm.sum():,.0f} TJ of warming and {-split.cool.sum():,.0f} TJ of cooling. "
+            "By day, contrails also reflect sunlight; at night they only trap heat."
+        )
 
 # ------------------------------------------------------------------ when + what if
 c1, c2 = st.columns([2, 1], gap="medium")
@@ -214,7 +361,7 @@ with c2, ui.card("Would flying higher or lower help?", "Warming of the top 10% o
         ui.data_table(
             summary[
                 ["change", "flights", "baseline_TJ", "avoided_TJ", "pct_avoided"]
-                + ["median_extra_fuel_kg"]
+                + ["median_extra_fuel_kg", "median_extra_co2_kg"]
             ].rename(
                 columns={
                     "change": "Altitude change",
@@ -223,6 +370,7 @@ with c2, ui.card("Would flying higher or lower help?", "Warming of the top 10% o
                     "avoided_TJ": "Warming avoided (TJ)",
                     "pct_avoided": "Avoided (%)",
                     "median_extra_fuel_kg": "Fuel change per flight (kg, median)",
+                    "median_extra_co2_kg": "CO₂ change per flight (kg, median)",
                 }
             ),
             column_config={
@@ -232,6 +380,7 @@ with c2, ui.card("Would flying higher or lower help?", "Warming of the top 10% o
                     "Warming avoided (TJ)",
                     "Avoided (%)",
                     "Fuel change per flight (kg, median)",
+                    "CO₂ change per flight (kg, median)",
                 ]
             },
         )
@@ -254,6 +403,7 @@ if model and len(base):
                 "Best altitude change": top.best_change.fillna("—"),
                 "Warming avoided (%)": 100 * top.avoided_TJ_best / top.ef_TJ,
                 "Extra fuel (kg)": top.extra_fuel_kg_best,
+                "Extra CO₂ (kg)": top.extra_co2_kg_best,
             }
         )
         st.dataframe(
@@ -266,6 +416,7 @@ if model and len(base):
                 ),
                 "Warming avoided (%)": st.column_config.NumberColumn(format="%.0f"),
                 "Extra fuel (kg)": st.column_config.NumberColumn(format="%+.0f"),
+                "Extra CO₂ (kg)": st.column_config.NumberColumn(format="%+.0f"),
             },
         )
         if source == "run_models":

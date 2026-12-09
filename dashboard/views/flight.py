@@ -247,6 +247,7 @@ if modelled:
                     "Warming (TJ)": s.ef_TJ,
                     "Avoided (%)": 100 * s.avoided_TJ / b.ef_TJ if b.ef_TJ else np.nan,
                     "Extra fuel (kg)": s.extra_fuel_kg,
+                    "Extra CO₂ (kg)": s.extra_co2_kg,
                 }
             )
             st.dataframe(
@@ -256,6 +257,7 @@ if modelled:
                     "Warming (TJ)": st.column_config.NumberColumn(format="%+.1f"),
                     "Avoided (%)": st.column_config.NumberColumn(format="%.0f"),
                     "Extra fuel (kg)": st.column_config.NumberColumn(format="%+.0f"),
+                    "Extra CO₂ (kg)": st.column_config.NumberColumn(format="%+.0f"),
                 },
             )
             run = set(s.shift_ft.astype(int))

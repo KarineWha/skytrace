@@ -9,11 +9,13 @@ Pages are in dashboard/views/; data loading, theme and shared components in dash
 Every page opens with a one-sentence takeaway computed from the data.
 
 Study results
-  Overview                headline numbers, warming map, concentration, hourly exposure, before/after
+  Overview                headline numbers, warming map, concentration, day vs night warming,
+                          hourly exposure, before/after
   Atmospheric conditions  where, at which altitudes and hours, and why the air was contrail-prone
   Routes and airlines     airline share, exposure vs warming, corridor map, most exposed routes
   Flight explorer         one flight's track, the air it flew through, its contrail warming
-  Altitude scenarios      warming avoided against fuel, best change per flight
+  Altitude scenarios      contrail-prone air at every altitude for all flights, warming avoided
+                          against fuel and CO₂, best change per flight
 Pipeline and engineering
   Data pipeline           raw positions to modelled flights, cleaning funnel, route matching, region
   Spark performance       benchmark scaling, CoCiP run, streaming micro-batches
