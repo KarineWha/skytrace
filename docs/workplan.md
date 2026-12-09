@@ -31,7 +31,7 @@ Prototype: `tracks.py`, the segmentation part of `finalize_stream.py`, `metadata
 **Deliverables:** `flights` Parquet (two hours, one day, seven days); Spark job; data
 dictionary section; row counts after each cleaning step.
 
-## Person 2: Weather data (owner to be named)
+## Person 2: Weather data (Amala Rashmi Kumar)
 
 Goal: ERA5 fields as Parquet with ice-relative humidity, keyed identically to the flight table.
 
@@ -53,7 +53,7 @@ cuts it into daily arrays for interpolation.
 **Deliverables:** `weather` Parquet for every study day; download script and conversion
 job; data dictionary section; a test showing a known point gets the same key in both tables.
 
-## Person 3: Contrail modeling and mitigation (owner to be named)
+## Person 3: Contrail modeling and mitigation (Karine Chen)
 
 Goal: predicted persistent contrails, their climate forcing, and altitude-change trade-offs.
 
@@ -76,7 +76,7 @@ altitude alternatives for the top three.
 **Deliverables:** `contrail_candidates` table with baseline and scenario rows; join-coverage
 report; short methods note on criteria, model settings and assumptions.
 
-## Person 4: Validation, scalability and visualization (owner to be named)
+## Person 4: Validation, scalability and visualization (Simranjeet Singh)
 
 Goal: evidence that predictions are plausible, that the pipeline scales, and a way to see the results.
 
